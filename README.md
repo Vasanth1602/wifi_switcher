@@ -6,7 +6,7 @@
 ![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB)
 
-[Project status](#project-status) · [Set up a profile](#set-up-a-profile) · [Run from source](#run-from-source) · [Build the installer](#build-the-installer) · [Known limitations](#known-limitations)
+[Project status](#project-status) · [Documentation](#project-documentation) · [Set up a profile](#set-up-a-profile) · [Run from source](#run-from-source) · [Build the installer](#build-the-installer) · [Known limitations](#known-limitations)
 
 ## Why I built this
 
@@ -50,17 +50,15 @@ The project grew from a command-line IP switcher into a Windows tray application
 
 ## Set up a profile
 
+> **Before the first launch**, record your current IP address, subnet mask, gateway and DNS settings. The monitor starts before the dashboard opens. If you are on a static network without a saved profile, the app can switch it to DHCP and interrupt your connection. Quitting stops monitoring but leaves the last settings in place.
+
 1. Launch the installed app or [run it from source](#run-from-source). Administrator privileges are needed to change network settings.
 2. On first launch, the dashboard opens if there are no profiles. To reopen it, right-click the tray icon and choose **Manage IP Profiles**.
 3. Under **Add / Update Profile**, enter the exact Wi-Fi name, including capitalization. Use the IPv4 address, subnet mask, gateway and preferred DNS supplied by your network administrator. Alternate DNS is optional.
-4. Select **Save Configuration**. Check that the entry appears under **Saved Profiles**.
+4. Select **Save Configuration**. Check the values under **Saved Profiles** after reloading the page. A save message can appear even when a disk write fails.
 5. Join the saved network. If you are already connected, switch away long enough for the monitor to detect the change, then reconnect. Use **View Log** in the tray menu to check what happened.
 
 To update a profile, save it again under the same Wi-Fi name. To return that network to automatic addressing, delete its profile and reconnect after the monitor detects a different network.
-
-> **Before you start**
->
-> Keep a copy of your existing settings. Any network without a profile is treated as a DHCP network. Quitting the app stops monitoring and leaves the current adapter settings in place.
 
 ## How it works
 
@@ -95,24 +93,30 @@ The dashboard listens on `127.0.0.1` and uses the first available port from 5000
 
 ## Known limitations
 
-- The monitor responds to Wi-Fi name changes. Editing a profile or a failed configuration attempt does not trigger a retry on the same connection.
+- The monitor acts when the Wi-Fi name changes. On the same connection, it does not apply profile edits or retry a failed change.
 - A matching IP address can cause the monitor to skip changes to the gateway, subnet mask or DNS. Check the log and Windows settings if connectivity fails.
+- A successful Windows command with no output can cause the app to skip DNS settings. Verify both IP and DNS in Windows if the connection fails. See [known issues](docs/KNOWN_ISSUES.md).
 - Detection assumes one Wi-Fi adapter and English labels in Windows command output. Networks with identical names share the same profile.
 - Windows may show its location indicator during Wi-Fi checks. Startup timing depends on when the wireless adapter becomes available.
 
 ## Run from source
 
-Use Windows 10 or 11 with Python 3.12. Run these commands in an elevated PowerShell window.
+Use Windows 10 or 11 with Git and Python 3.12 including IDLE. In a regular PowerShell window, prepare the environment.
 
 ```powershell
 git clone https://github.com/Vasanth1602/wifi_switcher.git
 cd wifi_switcher
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+To run the app, open an elevated PowerShell window in the repository root. Review the [first-launch warning](#set-up-a-profile) before running this command.
+
+```powershell
 .\.venv\Scripts\python.exe app.py
 ```
 
-**Startup behavior** — On first launch, the app tries to register `WiFiIPSwitcherStartupTask` with Windows Task Scheduler. It registers the current executable. When running from source, that executable is Python and the task omits `app.py`. Use the packaged application for login startup and check the task’s action if you previously ran from source.
+**Startup behavior** — On first launch, the app tries to register `WiFiIPSwitcherStartupTask` with Windows Task Scheduler. It registers the current executable. When running from source, that executable is Python and the task omits `app.py`. For login startup, check that the task action points to the installed `app.exe`. Installing after a source run does not automatically correct an existing task.
 
 ## Tests and security
 
@@ -122,9 +126,9 @@ Run the regression suite from the repository root after installing the runtime r
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-The [dashboard tests](tests/test_dashboard.py) cover profile storage, validation, page assets and port selection. The [Windows tests](tests/test_windows.py) cover adapter detection, network transitions, the startup task and the tray menu.
+The [dashboard tests](tests/test_dashboard.py) cover profile storage, validation, page assets and port selection. The [Windows tests](tests/test_windows.py) simulate adapter detection, network transitions, an existing startup task and the tray menu. They do not run real network commands, register a task or validate Windows login.
 
-The [Security workflow](https://github.com/Vasanth1602/wifi_switcher/actions/workflows/security.yml) runs on pushes to `main`, pull requests, Mondays and manual dispatch. It audits Windows runtime and build dependencies and checks Python source for medium and high severity findings. The regression suite runs separately.
+The [Security workflow](https://github.com/Vasanth1602/wifi_switcher/actions/workflows/security.yml) runs on pushes to `main`, pull requests, Mondays and manual dispatch. It audits Windows runtime and build dependencies and checks Python source for medium and high severity findings. Run the regression suite locally. The workflow does not run these tests.
 
 The dependency audit temporarily excludes [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) for Pillow 13.0.0 only. The tray uses Image and ImageDraw and does not call the affected ImageMath operations. The exception expires on January 29, 2027 UTC or when the Pillow version changes.
 
@@ -140,6 +144,14 @@ After installing the runtime requirements, run these commands from the repositor
 Keep the entire `dist\app\` folder together. Open [WiFiIPSwitcher.iss](packaging/WiFiIPSwitcher.iss) in [Inno Setup](https://jrsoftware.org/isinfo.php) and compile it to produce `installer\WiFiIPSwitcher_Setup.exe`. The installed app includes Python.
 
 **Uninstalling** removes the scheduled task, saved profiles and logs. Back up your profiles first. The current uninstaller stops processes named `app.exe`, which can affect other programs with that filename.
+
+## Project documentation
+
+New to the codebase? Start with the [project overview](docs/PROJECT_OVERVIEW.md) and [architecture diagrams](docs/ARCHITECTURE.md). AI agents can start with [AGENTS.md](AGENTS.md).
+
+- **Planning** · [Roadmap](docs/ROADMAP.md) · [Known issues](docs/KNOWN_ISSUES.md)
+- **Development** · [Contributor guide](CONTRIBUTING.md) · [Setup and testing](docs/DEVELOPMENT.md) · [Security](docs/SECURITY.md)
+- **History** · [Technical decisions](docs/DECISIONS.md) · [Changelog](CHANGELOG.md)
 
 ## Code guide
 
