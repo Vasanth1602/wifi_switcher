@@ -2,7 +2,7 @@
 
 > Windows automation tool that detects your active Wi-Fi SSID and **automatically switches between static IP and DHCP configurations** — no manual network changes needed when moving between home, office, or campus networks.
 
-[![Python](https://img.shields.io/badge/Python-3.9+-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org)
+[![Python](https://img.shields.io/badge/Python-3.12+-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org)
 [![Flask](https://img.shields.io/badge/Flask-Config%20UI-000000?style=flat-square&logo=flask&logoColor=white)](https://flask.palletsprojects.com)
 [![Windows](https://img.shields.io/badge/Windows-10%2F11-0078D6?style=flat-square&logo=windows&logoColor=white)](https://www.microsoft.com/windows)
 [![PyInstaller](https://img.shields.io/badge/PyInstaller-Standalone%20exe-yellow?style=flat-square)](https://pyinstaller.org)
@@ -69,13 +69,24 @@ The tool runs silently in the background. The only visible sign it's running is 
 
 ```
 wifi_switcher/
-├── app.py                  # Main application — monitor thread + tray icon + Flask UI
+├── app.py                  # Launch and coordinate worker threads
+├── switcher/               # Application modules
+│   ├── network.py              # Windows netsh commands
+│   ├── monitor.py              # Wi-Fi changes and profile selection
+│   ├── profiles.py             # JSON storage
+│   ├── settings.py             # Resource paths and logging
+│   ├── startup.py              # Elevation and scheduled task
+│   ├── tray.py                 # System tray menu
+│   └── web.py                  # Flask routes and local server
 ├── templates/
 │   └── index.html          # Config UI — add/edit SSID profiles
 ├── requirements.txt        # Python runtime dependencies
 ├── requirements-dev.txt    # Build-only dependencies (PyInstaller)
-├── WiFiIPSwitcher.iss      # Inno Setup script — builds Windows installer (.exe)
-└── wifi_ip_switcher.ico    # System tray icon
+├── static/                 # CSS, JavaScript and tray icon
+├── tests/                  # Regression tests
+└── packaging/
+    ├── app.spec            # PyInstaller build
+    └── WiFiIPSwitcher.iss  # Inno Setup installer
 ```
 
 ---
@@ -84,14 +95,14 @@ wifi_switcher/
 
 ### Run from source
 
-**Prerequisites:** Python 3.9+, Windows 10/11, admin privileges
+**Prerequisites:** Python 3.12+, Windows 10/11, admin privileges
 
 ```bash
 git clone https://github.com/Vasanth1602/wifi_switcher.git
 cd wifi_switcher
 
-python -m venv venv
-venv\Scripts\activate
+py -3.12 -m venv .venv
+.venv\Scripts\activate
 pip install -r requirements.txt
 
 # Run with elevated privileges (required for netsh)
@@ -165,6 +176,10 @@ The tool starts silently at every login. No console window, no UAC prompt after 
 
 ---
 
+## Tests
+
+From the project root, run `python -m unittest discover -s tests -v`. Tests use temporary profiles and simulate Windows operations.
+
 ## Build Standalone Executable
 
 Requires PyInstaller (install from `requirements-dev.txt`):
@@ -172,7 +187,7 @@ Requires PyInstaller (install from `requirements-dev.txt`):
 ```bash
 pip install -r requirements-dev.txt
 
-pyinstaller --windowed --icon=wifi_ip_switcher.ico --add-data "templates;templates" --add-data "wifi_ip_switcher.ico;." --name app app.py
+python -m PyInstaller packaging/app.spec
 # Output: dist/app/   (folder with all files — used by the Inno Setup installer)
 ```
 
@@ -181,8 +196,8 @@ pyinstaller --windowed --icon=wifi_ip_switcher.ico --add-data "templates;templat
 To build the full Windows installer (`.exe` setup file) using the included Inno Setup script:
 
 1. Install [Inno Setup](https://jrsoftware.org/isinfo.php)
-2. Open `WiFiIPSwitcher.iss` in Inno Setup Compiler
-3. Build → generates a single installer `.exe` in the `Output/` folder
+2. Open `packaging/WiFiIPSwitcher.iss` in Inno Setup Compiler
+3. Build → generates a single installer `.exe` in the `installer/` folder
 
 The installer handles file placement, Task Scheduler registration, and Start Menu shortcuts automatically.
 
@@ -208,7 +223,7 @@ The installer handles file placement, Task Scheduler registration, and Start Men
 - **Windows only** — uses `netsh` commands which are Windows-specific
 - **Admin required** — network adapter changes require elevated privileges
 - **Single adapter** — monitors the primary Wi-Fi adapter only
-- **Location Indicator Flashing** — Windows 10/11 treats `netsh wlan show interfaces` as location data because it reads the router MAC address (BSSID). The Windows location icon will flash every 5 seconds (or whatever `check_interval` is set to). Alternative APIs like `Get-NetConnectionProfile` were tested but rejected because they return Windows-generated profile names (e.g. `"SSID 2"`) or `"Unidentified network"`, rather than the true SSID.
+- **Location Indicator Flashing** — Windows 10/11 treats `netsh wlan show interfaces` as location data because it reads the router MAC address (BSSID). The Windows location icon will flash every 5 seconds (or whatever `CHECK_INTERVAL` is set to). Alternative APIs like `Get-NetConnectionProfile` were tested but rejected because they return Windows-generated profile names (e.g. `"SSID 2"`) or `"Unidentified network"`, rather than the true SSID.
 - **Cold Boot Delay** — When powering on from a full shutdown, there is an unavoidable delay before IP switching works. The timeline is: Windows boot (~30-60s) + Login time + Task Scheduler startup + wait for Wi-Fi stack to be ready. It takes roughly **70–100 seconds from pressing the power button** until the app is fully running and able to switch IPs.
 - **Polling-based** — checks SSID on an interval rather than on connection events
 
