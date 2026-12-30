@@ -18,6 +18,7 @@ The dependency files specify minimum versions. A fresh installation may resolve 
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 .\.venv\Scripts\python.exe -m unittest discover -s tests -p test_windows.py -v
 .\.venv\Scripts\python.exe -m unittest discover -s tests -p test_network.py -v
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_detection.py -v
 ```
 
 The [Windows regression job](../.github/workflows/security.yml) runs the first command with Python 3.12 and `requirements.txt`. Add new `test_*.py` files under `tests/` with `unittest.TestCase` methods named `test_*` so discovery picks them up locally and in CI.
@@ -25,6 +26,7 @@ The [Windows regression job](../.github/workflows/security.yml) runs the first c
 - [Dashboard tests](../tests/test_dashboard.py) use Flask's test client, a temporary profile file and patched browser calls.
 - [Windows tests](../tests/test_windows.py) simulate command output, transitions, task detection and the tray callback. Run the second command to isolate them.
 - [Network tests](../tests/test_network.py) mock `subprocess.run`. Run the third command to check silent success and failures at each address and DNS step.
+- [Detection tests](../tests/test_detection.py) feed synthetic WLAN and IPv4 output through the parsers and monitor. Run the fourth command to check that uncertain reads cause no writes and a confirmed reconnect is evaluated again. Include `Name`, `State` and `SSID` in connected WLAN fixtures.
 
 For a failed CI run, open **Windows regression tests** and expand **Run regression tests** to see the failing test and traceback. The two security jobs run independently.
 

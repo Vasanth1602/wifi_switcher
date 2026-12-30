@@ -37,7 +37,7 @@ class NetworkCommandTests(unittest.TestCase):
             self.assertTrue(call.kwargs["check"])
 
     def test_query_still_returns_adapter_data(self) -> None:
-        self.run.return_value.stdout = "Name : Test Wi-Fi\nSSID : Test Campus\n"
+        self.run.return_value.stdout = "Name : Test Wi-Fi\nState : connected\nSSID : Test Campus\n"
         self.assertEqual(network.get_connected_ssid(), "Test Campus")
 
     def test_silent_static_success_sets_both_dns_servers(self) -> None:

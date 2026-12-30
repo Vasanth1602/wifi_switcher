@@ -8,7 +8,7 @@ from switcher.settings import ICON_PATH
 class WindowsTests(unittest.TestCase):
     @patch.object(network, "run_netsh_command")
     def test_adapter_and_ssid(self, command):
-        command.return_value = "Name : Wi-Fi\nBSSID : ignored\nSSID : Office"
+        command.return_value = "Name : Wi-Fi\nState : connected\nBSSID : ignored\nSSID : Office"
         self.assertEqual(network.get_wifi_interface_name(), "Wi-Fi")
         self.assertEqual(network.get_connected_ssid(), "Office")
 

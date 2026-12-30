@@ -61,27 +61,35 @@ sequenceDiagram
     loop Poll every five seconds
         M->>N: Detect adapter if unresolved
         opt Adapter available
-            M->>N: Read connected SSID
-            M->>P: Read profiles
-            opt SSID differs from last_ssid
-                M->>M: Remember SSID before applying
+            M->>N: Read state and SSID for the selected adapter
+            alt Reading uncertain
+                M->>M: Preserve last SSID and wait
+            else Disconnected
+                M->>M: Clear last SSID without changing settings
+            else New or reconnected SSID
+                M->>P: Read profiles
                 alt Saved SSID
                     M->>N: Read current IP
-                    opt IP differs
-                        M->>N: Set address, then primary and optional alternate DNS
+                    opt IP differs or adapter has no address yet
+                        M->>N: Set address and DNS
                     end
-                else Unknown SSID or transition to disconnected
-                    M->>N: Check DHCP Enabled
-                    opt DHCP appears disabled
-                        M->>N: Request DHCP address and DNS
+                else No saved profile
+                    M->>N: Read DHCP mode
+                    opt DHCP explicitly disabled
+                        M->>N: Request automatic address and DNS
                     end
                 end
+                M->>M: Remember SSID only after a usable adapter reading
             end
         end
     end
 ```
 
-[Monitor](../switcher/monitor.py) initializes `last_ssid` to `None`. An initially disconnected adapter does nothing. Losing a previously detected SSID can enter the DHCP branch. [Network](../switcher/network.py) runs `netsh` with `check=True`. The helper returns stdout on success, including an empty string, and `None` on failure. Queries parse the returned text. Configuration commands check explicitly for `None`.
+[Monitor](../switcher/monitor.py) checks the selected adapter's `Name`, `State` and `SSID` together. A `connected` state requires a nonempty SSID. A confirmed disconnect clears `last_ssid`, allowing the same network to be checked on reconnect. Failed, incomplete or transitional WLAN output raises `NetworkReadError` and leaves the last confirmed connection unchanged.
+
+For a new connection, an unreadable IPv4 configuration or unknown DHCP mode defers the decision. The next poll reads Wi-Fi again, so a pending change cannot carry over to a different SSID. A valid DHCP field with no IP address allows a saved static profile to apply while the adapter has no lease. A network without a profile can trigger DHCP only after an explicit `DHCP Enabled` value of `No`.
+
+[Network](../switcher/network.py) runs `netsh` with `check=True`. The helper returns stdout on success, including an empty string, and `None` on failure. Queries parse the returned text. Configuration commands check explicitly for `None`.
 
 `set_static_ip` and `set_dhcp_ip` return `True` when every requested command succeeds. On the first failure they log the failed step, skip later commands and return `False`. Earlier successful steps remain in effect. The monitor does not yet use the result to retry or verify the adapter state. See [NET-02 and NET-03](KNOWN_ISSUES.md#high-priority).
 
