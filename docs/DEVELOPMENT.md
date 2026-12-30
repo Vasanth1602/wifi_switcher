@@ -17,9 +17,16 @@ The dependency files specify minimum versions. A fresh installation may resolve 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 .\.venv\Scripts\python.exe -m unittest discover -s tests -p test_windows.py -v
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_network.py -v
 ```
 
-The first command runs the full suite. The second isolates Windows-facing tests. [Dashboard tests](../tests/test_dashboard.py) use Flask's test client, a temporary profile file and patched browser calls. [Windows tests](../tests/test_windows.py) simulate command output, transitions, task detection and the tray callback.
+The [Windows regression job](../.github/workflows/security.yml) runs the first command with Python 3.12 and `requirements.txt`. Add new `test_*.py` files under `tests/` with `unittest.TestCase` methods named `test_*` so discovery picks them up locally and in CI.
+
+- [Dashboard tests](../tests/test_dashboard.py) use Flask's test client, a temporary profile file and patched browser calls.
+- [Windows tests](../tests/test_windows.py) simulate command output, transitions, task detection and the tray callback. Run the second command to isolate them.
+- [Network tests](../tests/test_network.py) mock `subprocess.run`. Run the third command to check silent success and failures at each address and DNS step.
+
+For a failed CI run, open **Windows regression tests** and expand **Run regression tests** to see the failing test and traceback. The two security jobs run independently.
 
 Patch functions where they are used. For example, patch `switcher.monitor.set_static_ip` because the monitor imports it directly. Bound the infinite loop with mocked sleep raising `SystemExit`. Patch `switcher.profiles.CONFIG_FILE` before testing malformed JSON. Mock `os._exit` for tray shutdown tests.
 

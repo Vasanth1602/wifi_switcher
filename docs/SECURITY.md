@@ -11,14 +11,15 @@ The app can run elevated and change the adapter’s IPv4 address, subnet mask, d
 
 ## Automated checks
 
-The [Security workflow](../.github/workflows/security.yml) runs on pushes to main, pull requests, manual dispatch and Mondays at 04:27 UTC. It grants read access to contents and pins checkout and Python setup by commit.
+The [CI workflow](../.github/workflows/security.yml) runs on pushes to main, pull requests, manual dispatch and Mondays at 04:27 UTC. It grants read access to contents and pins checkout and Python setup by commit.
 
 | Job | Scope | Failure condition |
 | --- | --- | --- |
+| Windows regression tests | Python 3.12 runs `unittest` discovery under `tests/` with runtime dependencies. Windows operations are simulated. | A failing test, test error or setup failure |
 | Windows dependencies | Python 3.12 resolves binary wheels for both requirements files into a temporary directory. pip-audit scans that directory including transitive dependencies. | An advisory outside the documented exception, incomplete dependency collection in strict mode or a failed command |
 | Python source | Bandit scans `app.py` and `switcher/` on Ubuntu. | Medium or high findings or command failure |
 
-[Dependabot](../.github/dependabot.yml) checks pip and GitHub Actions weekly. The workflow does not test the installed app, run unit tests, audit JavaScript or guarantee that a previously built executable contains the same versions.
+[Dependabot](../.github/dependabot.yml) checks pip and GitHub Actions weekly. The three jobs run independently. The workflow does not build or launch the installer, test a live Wi-Fi adapter, audit JavaScript or verify the contents of a previously built executable.
 
 ## Temporary exception
 

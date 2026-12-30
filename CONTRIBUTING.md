@@ -12,7 +12,8 @@ Include the Windows version, app revision, source or installed launch, initial n
 2. Follow [Development](docs/DEVELOPMENT.md) to set up Windows and Python 3.12. Read the relevant [architecture section](docs/ARCHITECTURE.md).
 3. For a bug fix, reproduce the failure with mocks or temporary data. Add a regression test and keep unrelated refactors separate.
 4. For code changes, run the local tests. For documentation changes, check the links, diagrams and examples. Review `git diff --check` and `git diff --cached --check`. For packaging changes, verify included assets and document any live checks still pending.
-5. In the pull request, summarize the change, link the issue if available, list checks performed and call out any effects on profiles, privileges, startup or uninstall.
+5. Check the [CI run](https://github.com/Vasanth1602/wifi_switcher/actions/workflows/security.yml) for your commit. Review Windows regression tests, pip-audit and Bandit separately.
+6. In the pull request, summarize the change, link the issue if available, list checks performed and call out any effects on profiles, privileges, startup or uninstall.
 
 ## Keep the handoff current
 

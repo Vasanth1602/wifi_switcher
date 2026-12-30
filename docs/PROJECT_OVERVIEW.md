@@ -23,6 +23,6 @@ Windows handles Wi-Fi authentication and connection. The app does not assign cam
 
 ## Where the project stands
 
-The original command-line workflow has grown into a tray app with a local browser dashboard, JSON profiles, startup integration and a Windows installer. Eight regression tests passed locally and the executable and installer were built. The [security workflow ran successfully](https://github.com/Vasanth1602/wifi_switcher/actions/runs/52457776310) on commit `3866bc7`. That run covered security checks only.
+The original command-line workflow has grown into a tray app with a local browser dashboard, JSON profiles, startup integration and a Windows installer. The current source passed 14 local regression tests. The earlier executable and installer builds predate the [NET-01 fix](KNOWN_ISSUES.md#resolved-in-source). The [CI workflow](../.github/workflows/security.yml) runs Windows regression tests, a dependency audit and a Python source scan. The tests use mocks for Windows operations.
 
 The [roadmap](ROADMAP.md) separates pending field tests from proposed improvements. For setup, see the [README](../README.md). For implementation milestones, see the [changelog](../CHANGELOG.md).

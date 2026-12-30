@@ -81,7 +81,9 @@ sequenceDiagram
     end
 ```
 
-[Monitor](../switcher/monitor.py) initializes `last_ssid` to `None`. An initially disconnected adapter does nothing. Losing a previously detected SSID can enter the DHCP branch. [Network](../switcher/network.py) returns stdout or `None` from its command helper. See [failure cases](KNOWN_ISSUES.md) for empty output and partial updates.
+[Monitor](../switcher/monitor.py) initializes `last_ssid` to `None`. An initially disconnected adapter does nothing. Losing a previously detected SSID can enter the DHCP branch. [Network](../switcher/network.py) runs `netsh` with `check=True`. The helper returns stdout on success, including an empty string, and `None` on failure. Queries parse the returned text. Configuration commands check explicitly for `None`.
+
+`set_static_ip` and `set_dhcp_ip` return `True` when every requested command succeeds. On the first failure they log the failed step, skip later commands and return `False`. Earlier successful steps remain in effect. The monitor does not yet use the result to retry or verify the adapter state. See [NET-02 and NET-03](KNOWN_ISSUES.md#high-priority).
 
 ## 3. Profile management
 

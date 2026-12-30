@@ -1,16 +1,15 @@
 # Known issues
 
-This review covers 13 issues in the code at `50976e6`. Priorities reflect the potential impact on connectivity, data and other applications.
+Of the 13 issues identified at `50976e6`, 12 remain open. Priorities reflect the potential impact on connectivity, data and other applications.
 
-**Evidence from isolated checks.** With Windows calls mocked, a successful address command with empty output skipped the DNS command in both modes (NET-01). A simulated failure was not retried on the next poll of the same SSID (NET-02). The source task action contained only the interpreter path (START-01). In a temporary directory, malformed JSON was deleted (DATA-01) and a failed file replacement still produced the success redirect (UI-01).
+**Evidence from isolated checks.** A simulated failure was not retried on the next poll of the same SSID (NET-02). The source task action contained only the interpreter path (START-01). In a temporary directory, malformed JSON was deleted (DATA-01) and a failed file replacement still produced the success redirect (UI-01).
 
-These checks were separate from the eight regression tests. The other entries are source-review findings. No live network or installer changes were needed.
+These checks were separate from the regression suite. The other entries are source-review findings. No live network or installer changes were needed.
 
 ## High priority
 
 | ID | Current behavior and evidence | Safe reproduction | Expected outcome after a fix |
 | --- | --- | --- | --- |
-| NET-01 | [Network setters](../switcher/network.py) treat empty stdout as failure. Later DNS commands can be skipped. | Mock a successful command returning an empty string and inspect subsequent calls. | Check command success independently of output. Test both static and DHCP DNS sequences. |
 | NET-02 | [Monitor](../switcher/monitor.py) records the SSID before applying settings. Failed changes are not retried. | Return the same SSID twice and simulate failure on the first apply. | Retry with a bounded delay and stop retrying after success or a network change. |
 | NET-03 | A matching address skips static configuration even when DNS, mask or gateway differs. DHCP status alone can also hide stale DNS. | Supply the expected IP with different DNS, or DHCP with manual DNS. Observe skipped setters. | Compare the full intended configuration and avoid unnecessary resets. |
 | NET-04 | A failed SSID read can look like a disconnect. A failed DHCP query returns false. | Simulate a known network followed by missing command output. Observe whether DHCP is requested. | Distinguish an unknown reading from a confirmed network change. |
@@ -30,3 +29,7 @@ These checks were separate from the eight regression tests. The other entries ar
 | UI-02 | IPv4 syntax checks do not enforce a contiguous subnet mask. | Submit a synthetic noncontiguous mask to the test client. A future validator should reject it consistently. |
 
 Other maintenance items include log rotation, checking that the dashboard is listening before opening the browser and orderly thread shutdown. See [roadmap](ROADMAP.md) for suggested sequencing.
+
+## Resolved in source
+
+**NET-01 (unreleased).** A successful address command that printed nothing used to prevent DNS configuration in both modes. The [network setters](../switcher/network.py) now continue after an empty successful response. [Regression tests](../tests/test_network.py) reproduce the original failure with a mock and verify that real command errors still stop the sequence. Live adapter verification remains pending.

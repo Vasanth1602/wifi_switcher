@@ -16,7 +16,7 @@ At Periyar University, switching between campus Wi-Fi and a phone hotspot meant 
 | Task | Read first |
 | --- | --- |
 | Understand project scope or history | [Overview](docs/PROJECT_OVERVIEW.md), [decisions](docs/DECISIONS.md), [changelog](CHANGELOG.md) |
-| Switching or DNS | `switcher/monitor.py` selects a profile. `switcher/network.py` parses and runs netsh. Check [known issues](docs/KNOWN_ISSUES.md) before assuming a retry. |
+| Switching or DNS | `switcher/monitor.py` selects a profile. `switcher/network.py` parses and runs netsh. [Network tests](tests/test_network.py) mock the process runner. Check [known issues](docs/KNOWN_ISSUES.md) before assuming a retry. |
 | Profile or UI changes | `switcher/profiles.py`, `switcher/web.py`, `templates/index.html`, `static/` and `tests/test_dashboard.py` |
 | Startup, tray or packaging | `app.py`, `switcher/startup.py`, `switcher/tray.py`, `switcher/settings.py`, `packaging/` and `tests/test_windows.py` |
 | Thread interactions | [Architecture and sequence diagrams](docs/ARCHITECTURE.md) |
@@ -32,4 +32,4 @@ git diff --check
 
 For documentation-only changes, verify links, diagrams and examples against the current code. Check `git diff --cached --check` after staging to include new files. For code changes, add a focused regression test. Use type hints and existing module boundaries. Explain new dependencies. Keep generated files and virtual environments out of Git.
 
-Update the relevant docs using the [contribution checklist](CONTRIBUTING.md). Report what changed, what passed and what remains unverified. Distinguish simulated results from live Windows behavior. Do not infer a successful build or passing tests from the security badge.
+Update the relevant docs using the [contribution checklist](CONTRIBUTING.md). Report what changed, what passed and what remains unverified. Distinguish simulated results from live Windows behavior. Check the CI run for the specific commit. The badge tracks `main` and the workflow does not build the installer or test live connectivity.

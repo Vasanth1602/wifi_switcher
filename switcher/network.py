@@ -4,7 +4,7 @@ from typing import Optional
 
 
 def run_netsh_command(command_args: list[str]) -> Optional[str]:
-    """Run netsh without a console window and return stdout on success."""
+    """Return stdout (possibly empty) on exit code zero, or None on failure."""
     try:
         result = subprocess.run(
             command_args,
@@ -15,8 +15,9 @@ def run_netsh_command(command_args: list[str]) -> Optional[str]:
         )
         return result.stdout
     except subprocess.CalledProcessError as e:
+        detail = (e.stderr or e.stdout or "").strip()
         logging.error(
-            f"Netsh failed: '{' '.join(e.cmd)}' — {e.stderr.strip()}",
+            f"Netsh failed (exit {e.returncode}): '{' '.join(e.cmd)}' — {detail}",
             exc_info=True
         )
         return None
@@ -87,51 +88,50 @@ def set_static_ip(
     gateway: str,
     preferred_dns: str,
     alternate_dns: str,
-) -> None:
-    """Applies a static IP configuration to the named network interface."""
+) -> bool:
+    """Return True if all requested static address and DNS commands succeed."""
     logging.info(f"[NETWORK] Setting static IP on '{interface}': {ip}")
-    success = True
 
-    if not run_netsh_command([
+    if run_netsh_command([
         "netsh", "interface", "ip", "set", "address",
         interface, "static", ip, subnet, gateway
-    ]):
-        success = False
+    ]) is None:
+        logging.error(f"[NETWORK] Failed to set static IP on '{interface}'.")
+        return False
 
-    if success and not run_netsh_command([
+    if run_netsh_command([
         "netsh", "interface", "ip", "set", "dns",
         interface, "static", preferred_dns, "primary"
-    ]):
-        success = False
+    ]) is None:
+        logging.error(f"[NETWORK] Failed to set preferred DNS on '{interface}'.")
+        return False
 
-    if success and alternate_dns and not run_netsh_command([
+    if alternate_dns and run_netsh_command([
         "netsh", "interface", "ip", "add", "dns",
         interface, alternate_dns, "index=2"
-    ]):
-        success = False
+    ]) is None:
+        logging.error(f"[NETWORK] Failed to add alternate DNS on '{interface}'.")
+        return False
 
-    if success:
-        logging.info(f"[NETWORK] Static IP set successfully on '{interface}': {ip}")
-    else:
-        logging.error(f"[NETWORK] Failed to set static IP on '{interface}'.")
+    logging.info(f"[NETWORK] Static IP set successfully on '{interface}': {ip}")
+    return True
 
 
-def set_dhcp_ip(interface: str) -> None:
-    """Reverts the interface to automatic IP and DNS via DHCP."""
+def set_dhcp_ip(interface: str) -> bool:
+    """Return True if both automatic address and DNS commands succeed."""
     logging.info(f"[NETWORK] Setting DHCP on '{interface}'...")
-    success = True
 
-    if not run_netsh_command([
+    if run_netsh_command([
         "netsh", "interface", "ip", "set", "address", interface, "dhcp"
-    ]):
-        success = False
-
-    if success and not run_netsh_command([
-        "netsh", "interface", "ip", "set", "dns", interface, "dhcp"
-    ]):
-        success = False
-
-    if success:
-        logging.info(f"[NETWORK] DHCP enabled successfully on '{interface}'.")
-    else:
+    ]) is None:
         logging.error(f"[NETWORK] Failed to enable DHCP on '{interface}'.")
+        return False
+
+    if run_netsh_command([
+        "netsh", "interface", "ip", "set", "dns", interface, "dhcp"
+    ]) is None:
+        logging.error(f"[NETWORK] Failed to enable automatic DNS on '{interface}'.")
+        return False
+
+    logging.info(f"[NETWORK] DHCP enabled successfully on '{interface}'.")
+    return True

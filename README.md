@@ -2,7 +2,7 @@
 
 **Use a static IP on campus and automatic settings at home or on a mobile hotspot.** This Windows tray app checks which Wi-Fi network you joined and changes your IPv4 settings for you.
 
-[![Security checks](https://github.com/Vasanth1602/wifi_switcher/actions/workflows/security.yml/badge.svg)](https://github.com/Vasanth1602/wifi_switcher/actions/workflows/security.yml)
+[![CI on main](https://github.com/Vasanth1602/wifi_switcher/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/Vasanth1602/wifi_switcher/actions/workflows/security.yml)
 ![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB)
 
@@ -39,7 +39,7 @@ The project grew from a command-line IP switcher into a Windows tray application
 | Profiles | Add, update and delete static profiles in a browser. Settings are stored locally |
 | Desktop integration | Tray menu, activity log and elevated startup task implemented |
 | Windows distribution | Built the executable with PyInstaller and compiled the installer with Inno Setup |
-| Regression tests | Eight tests passed locally. Windows network changes, startup and tray interactions are simulated |
+| Regression tests | The Windows CI job runs the same suite as local development. Tests simulate network changes, startup and tray interactions |
 | Security checks | [GitHub Actions](.github/workflows/security.yml) runs pip-audit and Bandit. [Dependabot](.github/dependabot.yml) checks for updates weekly |
 
 ### What still needs verification
@@ -95,7 +95,7 @@ The dashboard listens on `127.0.0.1` and uses the first available port from 5000
 
 - The monitor acts when the Wi-Fi name changes. On the same connection, it does not apply profile edits or retry a failed change.
 - A matching IP address can cause the monitor to skip changes to the gateway, subnet mask or DNS. Check the log and Windows settings if connectivity fails.
-- A successful Windows command with no output can cause the app to skip DNS settings. Verify both IP and DNS in Windows if the connection fails. See [known issues](docs/KNOWN_ISSUES.md).
+- A failed DNS command can leave the new IP address in place. Check **View Log** for the failed step and verify both IP and DNS in Windows. See [known issues](docs/KNOWN_ISSUES.md).
 - Detection assumes one Wi-Fi adapter and English labels in Windows command output. Networks with identical names share the same profile.
 - Windows may show its location indicator during Wi-Fi checks. Startup timing depends on when the wireless adapter becomes available.
 
@@ -126,9 +126,9 @@ Run the regression suite from the repository root after installing the runtime r
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-The [dashboard tests](tests/test_dashboard.py) cover profile storage, validation, page assets and port selection. The [Windows tests](tests/test_windows.py) simulate adapter detection, network transitions, an existing startup task and the tray menu. They do not run real network commands, register a task or validate Windows login.
+The [dashboard tests](tests/test_dashboard.py) cover profile storage, validation, page assets and port selection. The [network tests](tests/test_network.py) check static and DHCP command order, successful empty output and failures using a mocked process runner. The [Windows tests](tests/test_windows.py) simulate adapter detection, network transitions, an existing startup task and the tray menu. They do not run real network commands, register a task or validate Windows login.
 
-The [Security workflow](https://github.com/Vasanth1602/wifi_switcher/actions/workflows/security.yml) runs on pushes to `main`, pull requests, Mondays and manual dispatch. It audits Windows runtime and build dependencies and checks Python source for medium and high severity findings. Run the regression suite locally. The workflow does not run these tests.
+The [CI workflow](https://github.com/Vasanth1602/wifi_switcher/actions/workflows/security.yml) runs on pushes to `main`, pull requests, Mondays and manual dispatch. Three jobs can run in parallel. Windows runs the regression suite and the dependency audit in separate jobs. Ubuntu runs Bandit on the Python source. The badge shows the combined result on `main`. Live Wi-Fi switching and Windows login still need [field testing](docs/ROADMAP.md#field-verification).
 
 The dependency audit temporarily excludes [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) for Pillow 13.0.0 only. The tray uses Image and ImageDraw and does not call the affected ImageMath operations. The exception expires on January 29, 2027 UTC or when the Pillow version changes.
 
