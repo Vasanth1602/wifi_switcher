@@ -62,10 +62,12 @@ To update a profile, save it again under the same Wi-Fi name. To return that net
 
 ## How it works
 
-The monitor reads the active Wi-Fi name using Windows `netsh`. When the name changes, it looks up the profile and follows one of two paths.
+The monitor uses Windows `netsh` to check the selected adapter every five seconds. It looks up a profile only when it confirms a new connection or observes a reconnect.
 
 - **Saved network** — If the current IP differs from the saved IP, the app requests the saved address, subnet mask, gateway and DNS settings.
-- **Other network** — If DHCP is disabled, the app requests automatic IP and DNS settings.
+- **Other network** — The app requests automatic IP and DNS settings only when Windows explicitly reports that DHCP is disabled.
+- **Disconnected** — The app leaves the adapter settings alone. When you reconnect, it checks the profile again, even on the same Wi-Fi network.
+- **Detection failed** — The app keeps the current settings and checks again on the next poll. A missing Wi-Fi name alone never triggers DHCP.
 
 The dashboard listens on `127.0.0.1` and uses the first available port from 5000 through 5010. The tray opens the selected port. Profiles and logs stay under `%LOCALAPPDATA%\WiFi_IP_Switcher\`.
 
@@ -93,7 +95,7 @@ The dashboard listens on `127.0.0.1` and uses the first available port from 5000
 
 ## Known limitations
 
-- The monitor acts when the Wi-Fi name changes. On the same connection, it does not apply profile edits or retry a failed change.
+- The monitor retries uncertain network readings. It still requires a detected network change or reconnect to apply profile edits or retry a failed settings change.
 - A matching IP address can cause the monitor to skip changes to the gateway, subnet mask or DNS. Check the log and Windows settings if connectivity fails.
 - A failed DNS command can leave the new IP address in place. Check **View Log** for the failed step and verify both IP and DNS in Windows. See [known issues](docs/KNOWN_ISSUES.md).
 - Detection assumes one Wi-Fi adapter and English labels in Windows command output. Networks with identical names share the same profile.
@@ -126,7 +128,7 @@ Run the regression suite from the repository root after installing the runtime r
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-The [dashboard tests](tests/test_dashboard.py) cover profile storage, validation, page assets and port selection. The [network tests](tests/test_network.py) check static and DHCP command order, successful empty output and failures using a mocked process runner. The [Windows tests](tests/test_windows.py) simulate adapter detection, network transitions, an existing startup task and the tray menu. They do not run real network commands, register a task or validate Windows login.
+The [dashboard tests](tests/test_dashboard.py) cover profile storage, validation, page assets and port selection. The [network tests](tests/test_network.py) check static and DHCP command order, successful empty output and failures using a mocked process runner. The [detection tests](tests/test_detection.py) simulate incomplete readings, disconnects and recovery. The [Windows tests](tests/test_windows.py) simulate adapter detection, network transitions, an existing startup task and the tray menu. They do not run real network commands, register a task or validate Windows login.
 
 The [CI workflow](https://github.com/Vasanth1602/wifi_switcher/actions/workflows/security.yml) runs on pushes to `main`, pull requests, Mondays and manual dispatch. Three jobs can run in parallel. Windows runs the regression suite and the dependency audit in separate jobs. Ubuntu runs Bandit on the Python source. The badge shows the combined result on `main`. Live Wi-Fi switching and Windows login still need [field testing](docs/ROADMAP.md#field-verification).
 

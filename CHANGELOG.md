@@ -4,6 +4,7 @@ Selected milestones from Git history. Dates are commit dates. The installer vers
 
 ## Unreleased
 
+- Fixed NET-04. Disconnects and uncertain Wi-Fi readings now preserve adapter settings. The monitor checks again after a failed IP or DHCP query and rechecks the profile after a confirmed reconnect. Added [regression tests](tests/test_detection.py).
 - Added Windows regression testing to [CI](.github/workflows/security.yml) alongside pip-audit and Bandit. The README badge now tracks all three jobs on `main`.
 - Fixed NET-01 in static and DHCP mode. A successful `netsh` command with empty output now allows the remaining DNS steps to run. Both setters return a boolean and log the first failed step. Added [regression tests](tests/test_network.py).
 

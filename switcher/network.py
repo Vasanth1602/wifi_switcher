@@ -1,6 +1,11 @@
 import logging
 import subprocess
+from ipaddress import IPv4Address
 from typing import Optional
+
+
+class NetworkReadError(RuntimeError):
+    """The current adapter state could not be established safely."""
 
 
 def run_netsh_command(command_args: list[str]) -> Optional[str]:
@@ -46,39 +51,65 @@ def get_wifi_interface_name() -> Optional[str]:
     return None
 
 
-def get_connected_ssid() -> Optional[str]:
-    """Returns the SSID of the currently connected Wi-Fi network, or None."""
+def get_connected_ssid(interface: Optional[str] = None) -> Optional[str]:
+    """Return the SSID, None for a disconnect, or raise on an uncertain reading."""
     output = run_netsh_command(["netsh", "wlan", "show", "interfaces"])
-    if output:
-        for line in output.splitlines():
-            stripped = line.strip()
-            if stripped.startswith("SSID") and "BSSID" not in stripped:
-                return stripped.split(":", 1)[1].strip().strip('"')
-    return None
+    fields: dict[str, str] = {}
+    for line in (output or "").splitlines():
+        key, _, value = line.partition(":")
+        key, value = key.strip(), value.strip()
+        if key == "Name":
+            if fields:
+                break  # Never combine the state and SSID of different adapters.
+            if value and (interface is None or value == interface):
+                fields[key] = value
+        elif fields and key in ("State", "SSID"):
+            if key in fields:
+                raise NetworkReadError(f"Ambiguous Wi-Fi {key}")
+            fields[key] = value
+
+    state = fields.get("State", "").casefold()
+    if state == "disconnected":
+        return None
+    ssid = fields.get("SSID", "").strip('"')
+    if state == "connected" and ssid.strip():
+        return ssid
+    raise NetworkReadError("Unable to confirm Wi-Fi connection and SSID")
+
+
+def _adapter_config(interface: str) -> dict[str, str]:
+    """Extract exact IPv4 fields from a single adapter query."""
+    output = run_netsh_command(
+        ["netsh", "interface", "ip", "show", "config", f"name={interface}"]
+    )
+    fields: dict[str, str] = {}
+    for line in (output or "").splitlines():
+        key, _, value = line.partition(":")
+        key = key.strip()
+        if key == "DHCP Enabled" and key in fields:
+            return {}  # Multiple status lines cannot identify one adapter's mode.
+        if key in ("IP Address", "DHCP Enabled"):
+            fields.setdefault(key, value.strip())
+    return fields
 
 
 def get_current_ip(interface: str) -> Optional[str]:
-    """Returns the current IP address of the interface, or None."""
-    output = run_netsh_command(
-        ["netsh", "interface", "ip", "show", "config", f"name={interface}"]
-    )
-    if output:
-        for line in output.splitlines():
-            if "IP Address" in line:
-                return line.split(":", 1)[1].strip()
-    return None
+    """Distinguish a valid adapter with no address yet from a failed query."""
+    fields = _adapter_config(interface)
+    if "IP Address" in fields:
+        try:
+            return str(IPv4Address(fields["IP Address"]))
+        except ValueError as error:
+            raise NetworkReadError("Invalid adapter IPv4 address") from error
+    if fields.get("DHCP Enabled", "").casefold() in ("yes", "no"):
+        return None
+    raise NetworkReadError("Unable to read adapter IPv4 configuration")
 
 
-def is_dhcp_enabled(interface: str) -> bool:
-    """Read the DHCP Enabled field from the adapter configuration."""
-    output = run_netsh_command(
-        ["netsh", "interface", "ip", "show", "config", f"name={interface}"]
-    )
-    if output:
-        for line in output.splitlines():
-            if "DHCP Enabled" in line:
-                return "Yes" in line
-    return False
+def is_dhcp_enabled(interface: str) -> Optional[bool]:
+    """Return None if netsh did not explicitly report Yes or No."""
+    value = _adapter_config(interface).get("DHCP Enabled", "").casefold()
+    return {"yes": True, "no": False}.get(value)
 
 
 def set_static_ip(
